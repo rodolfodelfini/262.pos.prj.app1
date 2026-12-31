@@ -81,7 +81,33 @@ foreach ($i in $instancias) {
     Write-Host ' OK' -ForegroundColor Green
 }
 
+# Prontidao pelo gateway: o Eureka e o cache do LoadBalancer levam alguns segundos para
+# enxergar as instancias. So termina quando as rotas respondem e as duas frotas foram vistas.
+Write-Host 'Aguardando o gateway enxergar todas as instancias (ate 90 s)...' -NoNewline
+$limite = (Get-Date).AddSeconds(90)
+$pendencias = @()
+do {
+    $pendencias = @()
+    foreach ($rota in '/api/veiculos', '/api/clientes') {
+        try { $null = Invoke-WebRequest "http://localhost:8080$rota" -UseBasicParsing -TimeoutSec 3 }
+        catch { $pendencias += "$rota sem 200" }
+    }
+    foreach ($rota in '/api/veiculos/instancia', '/api/locacoes/diagnostico/frota') {
+        $vistas = @()
+        foreach ($n in 1..4) {
+            try { $vistas += [int](Invoke-RestMethod "http://localhost:8080$rota" -TimeoutSec 3).porta } catch { }
+        }
+        foreach ($porta in 8081, 8091) { if ($vistas -notcontains $porta) { $pendencias += "$rota sem a porta $porta" } }
+    }
+    if ($pendencias.Count -gt 0) { Start-Sleep -Seconds 2 }
+} while ($pendencias.Count -gt 0 -and (Get-Date) -lt $limite)
+if ($pendencias.Count -gt 0) {
+    Write-Host ' FALHOU' -ForegroundColor Red
+    throw "Gateway nao ficou pronto em 90 s. Pendente: $($pendencias -join '; '). Veja logs\ e o Eureka (http://localhost:8761)."
+}
+Write-Host ' OK' -ForegroundColor Green
+
 Write-Host ''
+Write-Host 'Tudo pronto: gateway roteando para frota (8081 e 8091) e locacoes.'
 Write-Host 'Eureka:  http://localhost:8761'
 Write-Host 'Swagger: http://localhost:8080/swagger-ui.html'
-Write-Host 'Espere uns 15 segundos para o gateway enxergar todas as instancias.'

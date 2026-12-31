@@ -1,0 +1,41 @@
+﻿Execucao em 2026-12-30 22:55:49, imediatamente apos o start-all
+== Etapa 1: saude e roteamento
+[OK]    Saude do gateway - UP
+[OK]    Rota para frota-service - porta 8091
+[OK]    Round-robin locacoes -> frota - 8091, 8081, 8091, 8081, 8091, 8081
+[OK]    Cabecalho X-Instance-Port alterna pelo gateway - 8081, 8091, 8081, 8091, 8081, 8091
+== Etapa 2: frota (categorias e veiculos)
+[OK]    POST /categorias (201) - id 9
+[OK]    GET /categorias/{id} (200) - Teste 032155
+[OK]    PUT /categorias/{id} (200) - diaria 200, multa 25%
+[OK]    POST /veiculos (201) - id 11, placa TST2382, DISPONIVEL
+[OK]    PUT /veiculos/{id} (200) - Argo Drive 1.0, 350 km
+[OK]    GET /veiculos?status=DISPONIVEL (200) - 8 disponiveis
+[OK]    PATCH /veiculos/{id}/status MANUTENCAO e volta (200) - DISPONIVEL
+== Etapa 2: erros da frota (ProblemDetail)
+[OK]    Veiculo invalido (400 com campos) - quilometragem: deve ser maior ou igual a 0; marca: não deve estar em branco; ano: deve ser maior que ou igual à 1990; placa: deve seguir o padrao ABC1D23 ou ABC1234
+[OK]    Veiculo inexistente (404) - Recurso nao encontrado: Veiculo 999999 nao encontrado.
+[OK]    Placa duplicada (409) - Ja existe veiculo com a placa TST2382.
+[OK]    Excluir categoria com veiculos (409) - Categoria 1 possui veiculos e nao pode ser excluida.
+[OK]    Content-Type de erro e application/problem+json - application/problem+json
+== Etapa 3: clientes
+[OK]    POST /clientes (201) - id 12
+[OK]    PUT /clientes/{id} (200) - Cliente Teste Atualizado
+[OK]    Cliente invalido (400) - nome, cnh, cpf, validadeCnh, email
+[OK]    CPF duplicado (409) - CPF ja cadastrado.
+[OK]    CRUD: criar e excluir cliente sem locacoes (204) - cliente 13 excluido
+== Etapa 3: locacoes (reservar, retirar, devolver, cancelar)
+[OK]    Reservar (201) e calcular diarias - locacao 14 RESERVADA, 3 diarias = 600.00
+[OK]    Veiculo ficou RESERVADO na frota - RESERVADO
+[OK]    Recusar veiculo indisponivel (409) - Veiculo 11 esta RESERVADO e nao pode ser reservado.
+[OK]    Recusar CNH vencida (422) - CNH do cliente vence em 2024-02-01, antes do fim da locacao.
+[OK]    Veiculo inexistente na reserva (404) - Veiculo nao encontrado no frota-service.
+[OK]    Reserva com datas invalidas (400) - dataInicio, dataFimPrevista
+[OK]    Retirar (200) -> EM_ANDAMENTO e veiculo LOCADO - EM_ANDAMENTO / veiculo LOCADO
+[OK]    Devolver com 2 dias de atraso (200) e calcular multa - FINALIZADA, multa 500.00, total 1100.00
+[OK]    Veiculo voltou a DISPONIVEL - DISPONIVEL
+[OK]    Devolver de novo (409) - Locacao 14 esta FINALIZADA; devolucao exige EM_ANDAMENTO.
+[OK]    Reservar e cancelar (200) -> CANCELADA e veiculo DISPONIVEL - locacao 15 CANCELADA / veiculo DISPONIVEL
+[OK]    Excluir cliente com locacoes (409) - Cliente 12 possui locacoes e nao pode ser excluido.
+
+Todos os testes passaram.

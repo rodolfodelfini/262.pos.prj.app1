@@ -11,7 +11,7 @@
 
 ## Resiliência (Resilience4j)
 
-Configurada por código em `ResilienceConfig`, usando os módulos `resilience4j-circuitbreaker`, `-retry`, `-bulkhead` e `-micrometer` 2.3.0, sem o starter de Spring Boot. Motivo: o starter publicado (`resilience4j-spring-boot3`) foi feito para o Spring Boot 3, e não houve tempo de verificar se ele é compatível com o Boot 4.1. A API da biblioteca não depende de autoconfiguração. O custo é configurar tudo em Java e escrever um endpoint próprio do Actuator (`CircuitBreakersEndpoint`).
+Configurada por código em `ResilienceConfig`, usando os módulos `resilience4j-circuitbreaker`, `-retry`, `-bulkhead` e `-micrometer` 2.3.0, sem o starter de Spring Boot. Motivo: a implementação foi feita com a API da biblioteca, que não depende de autoconfiguração do Spring Boot. O custo é configurar tudo em Java e escrever um endpoint próprio do Actuator (`CircuitBreakersEndpoint`). Já existe o starter oficial `io.github.resilience4j:resilience4j-spring-boot4` (2.4.0) no Maven Central. Migrar para ele, com as anotações `@CircuitBreaker`/`@Retry`/`@Bulkhead`, configuração em `application.properties` e os endpoints nativos do Actuator, fica como melhoria futura.
 
 | Padrão | Configuração | Por quê |
 |---|---|---|
@@ -27,7 +27,6 @@ Estado exposto em `GET http://localhost:8082/actuator/circuitbreakers` e nas mé
 
 ## Troubleshooting (mínimo de 3 problemas reais no Windows)
 
-Anote aqui cada erro que aparecer, com a solução.
 
 ### 1. Java 24 no lugar do Java 21
 
@@ -57,4 +56,4 @@ Anote aqui cada erro que aparecer, com a solução.
 
 - **Sintoma:** as primeiras chamadas a `/api/locacoes` voltaram 503 sem corpo, e o log do gateway mostrava `No servers available for service: locacoes-service`.
 - **Causa:** o gateway sobe por último, mas o cache do LoadBalancer e a busca no Eureka (`registry-fetch-interval-seconds=5`) levam alguns segundos para enxergar as instâncias.
-- **Solução:** nenhuma no código. Basta esperar uns 15 a 25 segundos depois do `start-all.ps1`, como o próprio script avisa, antes de rodar o `test-api.ps1`.
+- **Solução:** o `start-all.ps1` agora só termina quando o gateway responde 200 em `/api/veiculos` e `/api/clientes` e as portas 8081 e 8091 já apareceram em `/api/veiculos/instancia` (gateway → frota) e em `/api/locacoes/diagnostico/frota` (locações → frota). O limite é de 90 s; se passar disso, o script falha dizendo o que ficou pendente. O `test-api.ps1` pode ser rodado logo em seguida.

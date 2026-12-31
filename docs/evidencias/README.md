@@ -9,3 +9,5 @@
 | `05-eureka-apps.json` | registro do Eureka com as instâncias |
 | `06-log-fallback-locacoes.txt` | últimas linhas de fallback no log do locacoes-service durante o caos |
 | `07-swagger-agregado.txt` | rotas `/v3/api-docs/frota` e `/v3/api-docs/locacoes` respondendo pelo gateway |
+| `08-start-all-prontidao.txt` | `start-all.ps1` com a checagem de prontidão pelo gateway (rotas 200 e portas 8081/8091 vistas) |
+| `09-test-api-semcaos.txt` | `test-api.ps1 -SemCaos` rodado imediatamente após o `start-all.ps1`, sem espera manual |

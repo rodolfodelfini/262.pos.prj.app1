@@ -47,7 +47,8 @@ Set-ExecutionPolicy -Scope Process Bypass
 # 3. Compila e sobe tudo
 .\scripts\start-all.ps1 -Build
 
-# 4. Testa (espere uns 20 s depois do passo 3). Inclui o experimento de caos:
+# 4. Testa. O passo 3 só termina quando o gateway já roteia para as duas
+#    instâncias da frota e para locações (limite de 90 s). Inclui o experimento de caos:
 #    derruba as duas instâncias da frota, verifica o 503 e o circuito OPEN e religa tudo.
 .\scripts\test-api.ps1
 #    Sem o caos:
@@ -90,7 +91,7 @@ As senhas `lab_frota_123` e `lab_locacoes_123` são de laboratório. Se mudar a 
 - **Sem controle de concorrência na reserva.** Duas reservas simultâneas do mesmo veículo podem passar pela checagem `DISPONIVEL` antes do PATCH. Melhoria: o PATCH da frota aceitar só a transição esperada (`DISPONIVEL -> RESERVADO`) e devolver 409 nos outros casos, ou usar versão otimista.
 - **Disponibilidade por status, não por agenda.** Um veículo reservado para fevereiro fica indisponível até lá. Melhoria: checar sobreposição de períodos.
 - **Sem autenticação** (laboratório local) e com CORS aberto.
-- **Resilience4j configurado por código.** Os parâmetros estão no Java, não em `application.properties`. Melhoria: migrar para o starter quando houver versão oficial para o Spring Boot 4.
+- **Resilience4j configurado por código.** Os parâmetros estão no Java, não em `application.properties`. Melhoria: migrar para o starter oficial `resilience4j-spring-boot4` (2.4.0, já publicado no Maven Central), com anotações, configuração por propriedades e os endpoints nativos do Actuator.
 - **Sem testes unitários automatizados (JUnit).** A verificação é feita pelo `test-api.ps1` contra o sistema rodando.
 - **O `test-api.ps1` cria registros novos a cada execução.** Para voltar aos dados iniciais, use `setup-db.ps1 -Reset`.
 - As evidências são saídas de texto reais (scripts, Actuator, Eureka, rotas `/v3/api-docs` do Swagger agregado). Não há capturas de tela.
