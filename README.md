@@ -83,7 +83,7 @@ As senhas `lab_frota_123` e `lab_locacoes_123` são de laboratório. Se mudar a 
 - [Arquitetura, fronteiras e endpoints](docs/arquitetura.md)
 - [Modelo de dados](docs/modelo-dados.md)
 - [Decisões, resiliência e troubleshooting no Windows](docs/decisoes.md)
-- [Evidências](docs/evidencias/): saídas reais do `start-all.ps1`, do `test-api.ps1` (com o caos), do Actuator e do Eureka
+- [Evidências](docs/evidencias/): saídas reais do `start-all.ps1`, do `test-api.ps1` (com o caos), do Actuator e do Eureka, e capturas de tela do Eureka (4 instâncias registradas), do Swagger agregado, do circuit breaker e do balanceamento (`instancia-8091.png`)
 
 ## Limitações conhecidas e melhorias futuras
 
@@ -94,4 +94,3 @@ As senhas `lab_frota_123` e `lab_locacoes_123` são de laboratório. Se mudar a 
 - **Resilience4j configurado por código.** Os parâmetros estão no Java, não em `application.properties`. Melhoria: migrar para o starter oficial `resilience4j-spring-boot4` (2.4.0, já publicado no Maven Central), com anotações, configuração por propriedades e os endpoints nativos do Actuator.
 - **Sem testes unitários automatizados (JUnit).** A verificação é feita pelo `test-api.ps1` contra o sistema rodando.
 - **O `test-api.ps1` cria registros novos a cada execução.** Para voltar aos dados iniciais, use `setup-db.ps1 -Reset`.
-- As evidências são saídas de texto reais (scripts, Actuator, Eureka, rotas `/v3/api-docs` do Swagger agregado). Não há capturas de tela.
