@@ -9,6 +9,8 @@
 
 Trabalho individual.
 
+**Repositório:** https://github.com/rodolfodelfini/262.pos.prj.app1
+
 ## Divisão de tarefas
 
 Trabalho individual: Rodolfo Delfini fez todas as etapas (arquitetura, banco, frota, locações, resiliência, testes e documentação).
