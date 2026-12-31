@@ -1,0 +1,50 @@
+﻿Execucao em 2026-12-30 22:46:07
+== Etapa 1: saude e roteamento
+[OK]    Saude do gateway - UP
+[OK]    Rota para frota-service - porta 8081
+[OK]    Round-robin locacoes -> frota - 8081, 8091, 8081, 8091, 8081, 8091
+[OK]    Cabecalho X-Instance-Port alterna pelo gateway - 8091, 8081, 8091, 8081, 8091, 8081
+== Etapa 2: frota (categorias e veiculos)
+[OK]    POST /categorias (201) - id 7
+[OK]    GET /categorias/{id} (200) - Teste 688795
+[OK]    PUT /categorias/{id} (200) - diaria 200, multa 25%
+[OK]    POST /veiculos (201) - id 9, placa TST3946, DISPONIVEL
+[OK]    PUT /veiculos/{id} (200) - Argo Drive 1.0, 350 km
+[OK]    GET /veiculos?status=DISPONIVEL (200) - 6 disponiveis
+[OK]    PATCH /veiculos/{id}/status MANUTENCAO e volta (200) - DISPONIVEL
+== Etapa 2: erros da frota (ProblemDetail)
+[OK]    Veiculo invalido (400 com campos) - marca: não deve estar em branco; ano: deve ser maior que ou igual à 1990; placa: deve seguir o padrao ABC1D23 ou ABC1234; quilometragem: deve ser maior ou igual a 0
+[OK]    Veiculo inexistente (404) - Recurso nao encontrado: Veiculo 999999 nao encontrado.
+[OK]    Placa duplicada (409) - Ja existe veiculo com a placa TST3946.
+[OK]    Excluir categoria com veiculos (409) - Categoria 1 possui veiculos e nao pode ser excluida.
+[OK]    Content-Type de erro e application/problem+json - application/problem+json
+== Etapa 3: clientes
+[OK]    POST /clientes (201) - id 8
+[OK]    PUT /clientes/{id} (200) - Cliente Teste Atualizado
+[OK]    Cliente invalido (400) - cnh, email, cpf, nome, validadeCnh
+[OK]    CPF duplicado (409) - CPF ja cadastrado.
+[OK]    CRUD: criar e excluir cliente sem locacoes (204) - cliente 9 excluido
+== Etapa 3: locacoes (reservar, retirar, devolver, cancelar)
+[OK]    Reservar (201) e calcular diarias - locacao 9 RESERVADA, 3 diarias = 600.00
+[OK]    Veiculo ficou RESERVADO na frota - RESERVADO
+[OK]    Recusar veiculo indisponivel (409) - Veiculo 9 esta RESERVADO e nao pode ser reservado.
+[OK]    Recusar CNH vencida (422) - CNH do cliente vence em 2024-02-01, antes do fim da locacao.
+[OK]    Veiculo inexistente na reserva (404) - Veiculo nao encontrado no frota-service.
+[OK]    Reserva com datas invalidas (400) - dataFimPrevista, dataInicio
+[OK]    Retirar (200) -> EM_ANDAMENTO e veiculo LOCADO - EM_ANDAMENTO / veiculo LOCADO
+[OK]    Devolver com 2 dias de atraso (200) e calcular multa - FINALIZADA, multa 500.00, total 1100.00
+[OK]    Veiculo voltou a DISPONIVEL - DISPONIVEL
+[OK]    Devolver de novo (409) - Locacao 9 esta FINALIZADA; devolucao exige EM_ANDAMENTO.
+[OK]    Reservar e cancelar (200) -> CANCELADA e veiculo DISPONIVEL - locacao 10 CANCELADA / veiculo DISPONIVEL
+[OK]    Excluir cliente com locacoes (409) - Cliente 8 possui locacoes e nao pode ser excluido.
+== Etapa 4: experimento de caos (derruba as duas instancias da frota)
+[OK]    Circuito fechado antes do caos - CLOSED
+  derrubado frota-service-8081 (pid 28204) as 22:46:11
+  derrubado frota-service-8091 (pid 16000) as 22:46:11
+[OK]    Reservas com a frota fora: 503 (fallback) e circuito OPEN - codigos 503, 503, 503, 503, 503, 503, 503, 503; circuito OPEN
+[OK]    Resposta 503 em ProblemDetail - Frota indisponivel: frota-service indisponivel (CallNotPermittedException, circuito OPEN). Tente novamente em instantes.
+  religado frota-service-8081 (pid 37452) as 22:46:20
+  religado frota-service-8091 (pid 19060) as 22:46:20
+[OK]    Frota volta e o circuito fecha (reserva 201) - circuito CLOSED as 22:46:51; reserva 11 criada (e cancelada)
+
+Todos os testes passaram.

@@ -1,0 +1,2 @@
+﻿Capturado em 2026-12-30 22:47:22, apos o test-api.ps1 (circuito ja fechado):
+{"frota":{"estado":"CLOSED","taxaFalhas":-1.0,"chamadasNaJanela":3,"chamadasComFalha":0,"chamadasComSucesso":3,"chamadasNegadas":0,"limiarFalhas":50.0}}

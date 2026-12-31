@@ -1,12 +1,29 @@
 # Decisões e trade-offs
 
-Escreva com as suas palavras. Pontos que esta base já decidiu e você precisa saber justificar:
+1. **`veiculo_id` em `locacoes` não tem chave estrangeira.** Os bancos são separados (Database per Service), e uma FK entre bancos acoplaria os dois esquemas. A existência e o status do veículo são conferidos pela API do frota-service no momento da reserva.
+2. **Placa, diária e percentual de multa são copiados para a locação na reserva.** O contrato vale pelo preço do dia em que foi fechado. Se a categoria mudar de preço depois, as locações já feitas não mudam, e o cálculo da multa não depende de a frota estar no ar.
+3. **Multa de atraso = dias de atraso × diária × (1 + percentual / 100).** Cada dia de atraso custa uma diária mais o percentual da categoria. Exemplo testado: 2 dias × R$ 200 × 1,25 = R$ 500. Devolução antecipada não dá desconto: as diárias contratadas continuam valendo.
+4. **Tabelas criadas por scripts; o usuário da aplicação não tem DDL.** O Hibernate roda com `ddl-auto=validate` e só confere se as entidades batem com o banco. Isso é privilégio mínimo: um bug ou uma injeção na aplicação não consegue apagar tabelas.
+5. **Dois `RestClient.Builder`.** O `@LoadBalanced` resolve `http://frota-service` pelo Eureka e alterna as instâncias. O comum (`@Primary`) é usado pelo próprio cliente do Eureka: se ele usasse o builder balanceado, dependeria do Eureka para falar com o Eureka.
+6. **Enum como VARCHAR.** O Hibernate 7 mapearia `@Enumerated(STRING)` para o tipo `ENUM` nativo do MariaDB, e o `validate` falharia contra a coluna `VARCHAR(20)` com `CHECK`. Por isso as entidades usam `@JdbcTypeCode(SqlTypes.VARCHAR)`.
+7. **Códigos HTTP.** 400 = dado malformado (Bean Validation); 404 = recurso inexistente; 409 = conflito de estado (veículo indisponível, transição inválida, duplicidade); 422 = regra de negócio (CNH vencida antes do fim da locação, datas incoerentes); 503 = frota indisponível (fallback).
+8. **Ordem na reserva.** Valida o cliente e a CNH (local, barato) antes de chamar a frota. Grava a locação com `saveAndFlush` e só então muda o status na frota. Se a chamada à frota falhar, a exceção desfaz a transação local, e a locação não fica gravada sem o veículo reservado.
 
-1. `veiculo_id` em `locacoes` não tem chave estrangeira, porque os bancos são separados.
-2. Placa, diária e percentual de multa são copiados para a locação no momento da reserva.
-3. Multa de atraso = dias de atraso x diária x (1 + percentual / 100).
-4. As tabelas são criadas por scripts, e o usuário da aplicação não tem permissão de DDL.
-5. Há dois `RestClient.Builder`: um comum e um `@LoadBalanced`.
+## Resiliência (Resilience4j)
+
+Configurada por código em `ResilienceConfig`, usando os módulos `resilience4j-circuitbreaker`, `-retry`, `-bulkhead` e `-micrometer` 2.3.0, sem o starter de Spring Boot. Motivo: o starter publicado (`resilience4j-spring-boot3`) foi feito para o Spring Boot 3, e não houve tempo de verificar se ele é compatível com o Boot 4.1. A API da biblioteca não depende de autoconfiguração. O custo é configurar tudo em Java e escrever um endpoint próprio do Actuator (`CircuitBreakersEndpoint`).
+
+| Padrão | Configuração | Por quê |
+|---|---|---|
+| Circuit Breaker `frota` | janela de 6 chamadas, mínimo 4, abre com 50% de falhas, 10 s aberto, 2 chamadas de teste em meio-aberto | valores pequenos para o experimento ser visível em segundos |
+| 4xx não conta | `ignoreExceptions(HttpClientErrorException)` | 404 "veículo não existe" é resposta válida da frota, não falha |
+| Retry | 3 tentativas, 300 ms, **só nas leituras (GET)** | repetir o PATCH de status pode duplicar efeito; a leitura é idempotente |
+| Bulkhead | até 10 chamadas simultâneas, espera de 200 ms | se a frota ficar lenta, não esgota as threads do locacoes-service |
+| Fallback | qualquer falha que não seja 4xx vira `503 Frota indisponivel` (ProblemDetail + `Retry-After: 10`) | nega a reserva em vez de criar locação sem garantia do veículo |
+
+Ordem dos decoradores na leitura: Retry → CircuitBreaker → Bulkhead → HTTP. Cada tentativa conta para o circuito, então ele abre rápido quando a frota cai.
+
+Estado exposto em `GET http://localhost:8082/actuator/circuitbreakers` e nas métricas `resilience4j.circuitbreaker.*`.
 
 ## Troubleshooting (mínimo de 3 problemas reais no Windows)
 
@@ -29,3 +46,15 @@ Anote aqui cada erro que aparecer, com a solução.
 - **Sintoma:** `mvn clean` falhou com `Failed to delete ...\eureka-server.jar: O arquivo já está sendo usado por outro processo`.
 - **Causa:** o `java` do PATH era o atalho do Oracle em `C:\Program Files\Common Files\Oracle\Java\javapath`. Ele inicia a JVM real como processo **filho**; o `Start-Process -PassThru` devolveu o PID do atalho, e o `Stop-Process` nesse PID deixou a JVM viva, segurando o `.jar`.
 - **Solução:** encerrar a JVM real (PID visto no log/`Get-CimInstance Win32_Process`) e fazer o `start-all.ps1` chamar o `java.exe` do JDK 21 pelo caminho completo, de modo que o PID salvo em `.pids.json` seja o da própria JVM e o `stop-all.ps1` funcione.
+
+### 4. POST sem corpo voltava 415 no PowerShell 5.1
+
+- **Sintoma:** no teste "Devolver de novo (409)", veio `415 Content-Type 'application/x-www-form-urlencoded;charset=UTF-8' is not supported`.
+- **Causa:** o `Invoke-WebRequest` do Windows PowerShell 5.1, num POST sem `-Body`, envia `Content-Type: application/x-www-form-urlencoded`. O endpoint aceita um corpo JSON opcional, então o Spring recusa o tipo antes de chegar à regra de negócio.
+- **Solução:** a função `Chamar` do `test-api.ps1` envia `{}` como JSON em POST, PUT e PATCH sem corpo. Clientes reais (Swagger, curl com `-H "Content-Type: application/json"`) não passam por isso.
+
+### 5. Gateway respondia 503 logo depois do `start-all`
+
+- **Sintoma:** as primeiras chamadas a `/api/locacoes` voltaram 503 sem corpo, e o log do gateway mostrava `No servers available for service: locacoes-service`.
+- **Causa:** o gateway sobe por último, mas o cache do LoadBalancer e a busca no Eureka (`registry-fetch-interval-seconds=5`) levam alguns segundos para enxergar as instâncias.
+- **Solução:** nenhuma no código. Basta esperar uns 15 a 25 segundos depois do `start-all.ps1`, como o próprio script avisa, antes de rodar o `test-api.ps1`.

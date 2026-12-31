@@ -9,6 +9,10 @@
 
 Trabalho individual.
 
+## Divisão de tarefas
+
+Trabalho individual: Rodolfo Delfini fez todas as etapas (arquitetura, banco, frota, locações, resiliência, testes e documentação).
+
 ## Resumo do sistema
 
 | Serviço | Porta | Responsabilidade |
@@ -23,7 +27,9 @@ Trabalho individual.
 - Windows com PowerShell
 - Java 21 (`java -version`)
 - Maven 3.9 ou superior (`mvn -version`)
-- MariaDB 10.11 ou superior, rodando em `localhost:3306`
+- MariaDB 10.11 ou superior, rodando em `localhost:3306` (testado com MariaDB 13.1)
+
+O `start-all.ps1` procura o JDK 21 (Temurin, Microsoft ou `C:\Program Files\Java\jdk-21*`) e usa esse JDK só naquela janela, mesmo que outro Java seja o padrão da máquina. Para indicar outro caminho, defina `$env:JAVA21_HOME`.
 
 ## Execução no PowerShell
 
@@ -39,8 +45,11 @@ Set-ExecutionPolicy -Scope Process Bypass
 # 3. Compila e sobe tudo
 .\scripts\start-all.ps1 -Build
 
-# 4. Testa
+# 4. Testa (espere uns 20 s depois do passo 3). Inclui o experimento de caos:
+#    derruba as duas instâncias da frota, verifica o 503 e o circuito OPEN e religa tudo.
 .\scripts\test-api.ps1
+#    Sem o caos:
+.\scripts\test-api.ps1 -SemCaos
 
 # 5. Encerra
 .\scripts\stop-all.ps1
@@ -56,11 +65,30 @@ As senhas `lab_frota_123` e `lab_locacoes_123` são de laboratório. Se mudar a 
 - Swagger agregado: http://localhost:8080/swagger-ui.html
 - Instância da frota: http://localhost:8080/api/veiculos/instancia
 - Round-robin entre serviços: http://localhost:8080/api/locacoes/diagnostico/frota
+- Circuit breaker: http://localhost:8082/actuator/circuitbreakers
+
+## Regras de negócio
+
+- Reserva só para veículo `DISPONIVEL` (senão 409) e cliente com CNH válida até o fim previsto (senão 422).
+- Diárias = dias do período × diária da categoria, copiada na reserva.
+- Multa de atraso = dias de atraso × diária × (1 + percentual da categoria / 100).
+- O status do veículo acompanha a locação: reserva → `RESERVADO`, retirada → `LOCADO`, devolução ou cancelamento → `DISPONIVEL`.
+- Se a frota estiver fora ou o circuito aberto, a operação é negada com 503 (ProblemDetail).
 
 ## Documentação
 
-Veja a pasta [docs](docs/).
+- [Arquitetura, fronteiras e endpoints](docs/arquitetura.md)
+- [Modelo de dados](docs/modelo-dados.md)
+- [Decisões, resiliência e troubleshooting no Windows](docs/decisoes.md)
+- [Evidências](docs/evidencias/): saídas reais do `start-all.ps1`, do `test-api.ps1` (com o caos), do Actuator e do Eureka
 
 ## Limitações conhecidas e melhorias futuras
 
-PREENCHER ao final.
+- **Consistência entre serviços sem transação distribuída.** A locação é gravada e depois o status muda na frota. Se a frota falhar, a transação local é desfeita. Mas se o banco de locações falhar depois que a frota já aceitou o PATCH (raro), o veículo fica com status trocado até ajuste manual. Melhoria: Saga com eventos (outbox + mensageria).
+- **Sem controle de concorrência na reserva.** Duas reservas simultâneas do mesmo veículo podem passar pela checagem `DISPONIVEL` antes do PATCH. Melhoria: o PATCH da frota aceitar só a transição esperada (`DISPONIVEL -> RESERVADO`) e devolver 409 nos outros casos, ou usar versão otimista.
+- **Disponibilidade por status, não por agenda.** Um veículo reservado para fevereiro fica indisponível até lá. Melhoria: checar sobreposição de períodos.
+- **Sem autenticação** (laboratório local) e com CORS aberto.
+- **Resilience4j configurado por código.** Os parâmetros estão no Java, não em `application.properties`. Melhoria: migrar para o starter quando houver versão oficial para o Spring Boot 4.
+- **Sem testes unitários automatizados (JUnit).** A verificação é feita pelo `test-api.ps1` contra o sistema rodando.
+- **O `test-api.ps1` cria registros novos a cada execução.** Para voltar aos dados iniciais, use `setup-db.ps1 -Reset`.
+- As evidências são saídas de texto reais (scripts, Actuator, Eureka, rotas `/v3/api-docs` do Swagger agregado). Não há capturas de tela.

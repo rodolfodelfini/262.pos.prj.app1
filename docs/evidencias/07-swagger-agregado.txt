@@ -1,0 +1,2 @@
+﻿GET /v3/api-docs/frota pelo gateway -> 200, paths: /veiculos/{id} /categorias/{id} /veiculos /categorias /veiculos/{id}/status /veiculos/instancia
+GET /v3/api-docs/locacoes pelo gateway -> 200, paths: /clientes/{id} /locacoes /locacoes/{id}/retirada /locacoes/{id}/devolucao /locacoes/{id}/cancelamento /clientes /locacoes/{id} /locacoes/diagnostico/frota
