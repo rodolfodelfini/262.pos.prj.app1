@@ -13,7 +13,7 @@ Trabalho individual.
 
 ## Divisão de tarefas
 
-Trabalho individual: Rodolfo Delfini fez todas as etapas (arquitetura, banco, frota, locações, resiliência, testes e documentação).
+Trabalho individual de Rodolfo Delfini, desenvolvido com apoio de IA (Claude) na escrita do código, dos testes e da documentação.
 
 ## Resumo do sistema
 
