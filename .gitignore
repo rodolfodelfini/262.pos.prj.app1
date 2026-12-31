@@ -1,0 +1,13 @@
+target/
+logs/
+.idea/
+.vscode/
+*.iml
+venv/
+*.jar
+*.class
+scripts/.pids.json
+application-local.*
+
+# Material do professor (nao versionar)
+material/
